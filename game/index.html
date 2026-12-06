@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Letterfall Alchemy — Catch Letters, Brew Words</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    background: linear-gradient(160deg, #1b2a4a 0%, #2c1e4f 55%, #3d1f3d 100%);
+    color: #f4f1ea;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 18px 12px 40px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+  h1 { font-size: 30px; text-align: center; letter-spacing: 1px; }
+  h1 span { color: #ffd166; }
+  .sub { text-align: center; color: #c9c2d8; margin: 4px 0 14px; font-size: 14px; }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px;
+  }
+  .stat {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 10px; padding: 8px 4px; text-align: center;
+  }
+  .stat .label { font-size: 11px; color: #c9c2d8; text-transform: uppercase; letter-spacing: 1px; }
+  .stat .value { font-size: 22px; font-weight: 700; color: #fff; }
+  .stat .value.hot { color: #ffd166; }
+  .stat .value.low { color: #ff6b6b; }
+
+  #field {
+    position: relative; height: 340px; overflow: hidden;
+    background: linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.15));
+    border: 2px solid rgba(255,255,255,.18); border-radius: 14px;
+    cursor: crosshair; user-select: none; touch-action: manipulation;
+  }
+  #field .floor {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+    background: linear-gradient(90deg, #ff6b6b, #ffd166, #6bcB77);
+    opacity: .7;
+  }
+  .fall {
+    position: absolute; width: 44px; height: 44px; line-height: 44px; text-align: center;
+    font-size: 26px; font-weight: 800; color: #1b2a4a;
+    background: #ffd166; border-radius: 10px;
+    box-shadow: 0 4px 0 rgba(0,0,0,.35);
+    cursor: pointer; transform: translateX(-50%);
+    transition: transform .08s;
+  }
+  .fall:hover { transform: translateX(-50%) scale(1.12); }
+  .fall.vowel { background: #8ecae6; }
+  .fall.rare { background: #ff8fa3; color: #fff; }
+  .fall.bonus { background: #95d5b2; }
+
+  .panel {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 12px; padding: 12px; margin-top: 10px;
+  }
+  .tray-label, .word-label { font-size: 12px; color: #c9c2d8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  #tray { display: flex; flex-wrap: wrap; gap: 6px; min-height: 42px; }
+  #tray .tile, #current .tile {
+    width: 40px; height: 40px; line-height: 40px; text-align: center;
+    font-size: 22px; font-weight: 800; border-radius: 8px; cursor: pointer;
+    background: #f4f1ea; color: #1b2a4a; box-shadow: 0 3px 0 rgba(0,0,0,.3);
+  }
+  #tray .tile:hover { background: #ffd166; }
+  #tray .tile.rare { background: #ff8fa3; color: #fff; }
+  #tray .tile.vowel { background: #bde0fe; }
+  #tray .empty { color: #8a84a0; font-size: 14px; line-height: 40px; }
+  #current { display: flex; flex-wrap: wrap; gap: 6px; min-height: 42px; margin-top: 10px; }
+  #current .tile { background: #ffd166; }
+  #current .tile:hover { background: #ff8fa3; color: #fff; }
+  #current .empty { color: #8a84a0; font-size: 14px; line-height: 40px; }
+  #msg { min-height: 22px; margin-top: 8px; font-size: 15px; font-weight: 600; color: #ffd166; }
+  #msg.bad { color: #ff8fa3; }
+  #msg.good { color: #95d5b2; }
+
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button {
+    flex: 1 1 auto; padding: 11px 10px; font-size: 15px; font-weight: 700;
+    border: none; border-radius: 10px; cursor: pointer; color: #1b2a4a;
+    background: #f4f1ea;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.1); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: #ffd166; }
+  button.accent { background: #95d5b2; }
+  button.danger { background: #ff8fa3; color: #fff; }
+
+  #found { margin-top: 10px; font-size: 14px; line-height: 1.9; color: #e8e2f2; word-break: break-word; }
+  #found b { color: #ffd166; }
+  #found .chain { color: #95d5b2; }
+
+  details.rules { margin-top: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 12px 14px; }
+  details.rules summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+  details.rules p, details.rules li { font-size: 14px; line-height: 1.7; color: #ddd6ea; }
+  details.rules ul { padding-left: 18px; margin-top: 6px; }
+
+  #overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(10, 8, 28, .82); border-radius: 12px; z-index: 10; text-align: center; padding: 16px;
+  }
+  #overlay.show { display: flex; }
+  #overlay .box { max-width: 420px; }
+  #overlay h2 { font-size: 26px; margin-bottom: 8px; }
+  #overlay p { font-size: 15px; line-height: 1.7; color: #ddd6ea; margin-bottom: 6px; }
+  #overlay .big { font-size: 40px; font-weight: 800; color: #ffd166; }
+  #overlay button { margin-top: 12px; padding: 12px 28px; }
+  .field-wrap { position: relative; }
+  .credit { text-align: center; color: #8a84a0; font-size: 12px; margin-top: 14px; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .shake { animation: shake .25s ease 2; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚗️ Letterfall <span>Alchemy</span></h1>
+  <p class="sub">Catch falling letters. Brew words. Chain them into gold. — 90 seconds on the clock.</p>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+    <div class="stat"><div class="label">Chain 🔥</div><div class="value" id="chain">×0</div></div>
+    <div class="stat"><div class="label">Time</div><div class="value" id="time">90</div></div>
+    <div class="stat"><div class="label">Best</div><div class="value" id="best">0</div></div>
+  </div>
+
+  <div class="field-wrap">
+    <div id="field"><div class="floor"></div></div>
+    <div id="overlay"><div class="box" id="overlay-box"></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="tray-label">Your caught letters — click one to add it to your word</div>
+    <div id="tray"><span class="empty">No letters yet — click a falling letter to catch it!</span></div>
+    <div class="word-label" style="margin-top:10px;">Your word — click a letter to send it back</div>
+    <div id="current"><span class="empty">Build a word of 3+ letters…</span></div>
+    <div id="msg"></div>
+    <div class="buttons">
+      <button id="btn-submit" class="primary" disabled>✨ Brew Word (Enter)</button>
+      <button id="btn-clear" disabled>Clear</button>
+      <button id="btn-shuffle" disabled>Shuffle</button>
+      <button id="btn-hint" class="accent" disabled>💡 Hint</button>
+      <button id="btn-pause" class="danger" disabled>⏸ Pause</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="tray-label">Brewed words</div>
+    <div id="found"><span style="color:#8a84a0">Nothing brewed yet.</span></div>
+  </div>
+
+  <div style="text-align:center; margin-top:12px;">
+    <button id="btn-start" class="primary" style="padding:14px 40px; font-size:17px;">▶ Start Game</button>
+  </div>
+
+  <details class="rules" open>
+    <summary>📜 How to play</summary>
+    <ul>
+      <li><b>Catch letters:</b> letters rain from the sky — click (or tap) one before it hits the floor to catch it. Your tray holds up to 12 letters.</li>
+      <li><b>Brew a word:</b> click letters in your tray to spell a word of 3 or more letters, then press <b>Brew Word</b> (or Enter). Click a letter in your word to send it back to the tray.</li>
+      <li><b>Scoring:</b> each letter is worth points by rarity (common letters 1, rare ones like Q/Z 10). A word scores <b>(sum of letter points) × word length</b> — long words with rare letters pay off big.</li>
+      <li><b>Chain bonus 🔥:</b> if your new word shares any letter with the word you just brewed, you get a chain bonus: +50% for the first link, +100% for the second in a row, and so on. Keep the chain alive!</li>
+      <li><b>Hints:</b> stuck? The Hint button reveals one word you can brew from your tray.</li>
+      <li><b>Clock:</b> one round lasts <b>90 seconds</b>. Letters fall faster as time runs out. Your best score is kept for the session.</li>
+      <li><b>Keyboard:</b> Enter = brew, Backspace = remove last letter, Esc = pause.</li>
+    </ul>
+    <p style="margin-top:8px;">Why "alchemy"? You start with raw falling letters and transmute them into words — and words that share a letter transmute into chains of gold. No two rounds rain the same letters.</p>
+  </details>
+
+  <p class="credit">Letterfall Alchemy — a tiny self-contained word game. No network, no setup, just open and play.</p>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   Letterfall Alchemy — pure game logic (no DOM needed here)
+   ============================================================ */
+
+// Built-in dictionary: common English words, 3-8 letters.
+var WORDS = [
+"cat","dog","sun","moon","star","sky","sea","run","fun","joy",
+"big","red","hot","top","box","fox","egg","ant","bee","pig",
+"cow","hen","owl","fish","bird","tree","leaf","rain","snow","wind",
+"fire","rock","gold","king","queen","game","play","word","book","read",
+"sing","song","dance","jump","swim","walk","talk","love","hope","dream",
+"light","dark","fast","slow","high","low","good","best","nice","cool",
+"warm","free","true","new","old","day","night","week","year","time",
+"work","home","door","ball","cake","milk","rice","bread","apple","grape",
+"lemon","peach","mango","berry","candy","sweet","sour","happy","lucky","magic",
+"music","party","smile","laugh","brave","smart","quick","quiet","crazy","funny",
+"silly","angry","sleep","wake","eat","drink","cook","bake","make","take",
+"give","find","look","see","hear","feel","think","know","learn","teach",
+"write","draw","paint","color","paper","pencil","table","chair","house","room",
+"town","city","road","car","bus","train","boat","ship","plane","beach",
+"ocean","river","lake","hill","park","zoo","farm","shop","bank","school",
+"class","test","quiz","puzzle","letter","number","tiger","lion","bear","wolf",
+"deer","frog","duck","goat","horse","sheep","mouse","snake","eagle","shark",
+"whale","panda","koala","monkey","rabbit","turtle","flower","grass","plant","stone",
+"metal","glass","wood","water","earth","air","cloud","storm","thunder","rainbow",
+"sunset","sunrise","winter","summer","spring","autumn","season","planet","rocket","robot",
+"computer","keyboard","phone","camera","photo","movie","story","novel","poem","drama",
+"theater","concert","guitar","piano","violin","drum","flute","trumpet","artist","writer",
+"singer","dancer","player","winner","loser","hero","villain","pirate","knight","wizard",
+"dragon","castle","palace","bridge","tower","garden","forest","desert","island","mountain",
+"valley","meadow","jungle","volcano","glacier","crystal","diamond","silver","copper","bronze",
+"iron","steel","cotton","silk","wool","leather","plastic","rubber","heart","mind",
+"soul","life","world","people","friend","family","mother","father","sister","brother",
+"child","baby","sad","calm","kind","wise","rich","poor","strong","weak",
+"young","elder","early","late","soon","never","always","often","sometimes","today",
+"tomorrow","yesterday","morning","evening","afternoon","midnight","breakfast","lunch","dinner","kitchen",
+"bedroom","bathroom","window","market","village","country","capital","nation","history","science",
+"nature","animal","human","health","doctor","teacher","student","farmer","driver","pilot",
+"sailor","soldier","officer","leader","worker","baker","purple","orange","yellow","green",
+"blue","white","black","brown","pink","gray","golden","bright","shiny","smooth",
+"rough","soft","hard","heavy","sharp","round","square","circle","triangle","wall",
+"floor","roof","stairs","ladder","tunnel","street","corner","office","hotel","cinema",
+"museum","library","theatre","stadium","airport","station","journey","travel","holiday","weekend",
+"birthday","christmas","festival","wedding","picnic","campfire","bonfire","lantern","candle","mirror",
+"pillow","blanket","towel","shirt","pants","shoes","boots","hat","gloves","scarf",
+"jacket","dress","pocket","button","zipper","ribbon","basket","bottle","cup","plate",
+"spoon","fork","knife","pot","pan","oven","fridge","microwave","toaster","blender",
+"kettle","bucket","broom","hammer","nail","screw","wrench","rope","chain","lock",
+"key","bell","melody","rhythm","poetry","legend","myth","fable","spell","witch",
+"ghost","spirit","angel","demon","monster","giant","fairy","elf","dwarf","goblin",
+"troll","ogre","vampire","zombie","mummy","captain","admiral","general","colonel","major",
+"sergeant","private","guard","police","judge","lawyer","nurse","patient","surgeon","dentist",
+"hunter","fisher","miner","butcher","tailor","carpenter","plumber","electrician","mechanic","engineer",
+"scientist","painter","sculptor","musician","actor","actress","poet","author","editor","reporter",
+"journalist","photographer","designer","architect","professor","pupil","scholar","genius","expert","amateur",
+"beginner","master","champion","rival","enemy","partner","neighbor","stranger","visitor","guest",
+"host","customer","client","manager","boss","chief","owner","employee","employer","colleague",
+"assistant","secretary","clerk","cashier","waiter","waitress","chef","barber"
+];
+var WORD_SET = {};
+WORDS.forEach(function (w) { WORD_SET[w] = true; });
+
+// Scrabble-style letter values: rarity drives the points.
+var LETTER_VALUES = {
+  a:1,b:3,c:3,d:2,e:1,f:4,g:2,h:4,i:1,j:8,k:5,l:1,m:3,
+  n:1,o:1,p:3,q:10,r:1,s:1,t:1,u:1,v:4,w:4,x:8,y:4,z:10
+};
+var VOWELS = "aeiou";
+var RARE = { j:1, q:1, x:1, z:1, k:1 };
+// Weighted spawn bag: common letters appear more often.
+var SPAWN_BAG = "eeeeeeeeeaaaaaaaaiiiiiooooouuuullll nnssssttttrrrrdddgggbbbcccmppffhhvvwwyykjxqz".replace(/ /g, "");
+
+function letterValue(ch) { return LETTER_VALUES[ch] || 0; }
+
+function scoreWord(word) {
+  var sum = 0;
+  for (var i = 0; i < word.length; i++) sum += letterValue(word[i]);
+  return sum * word.length; // (sum of letter points) x word length
+}
+
+function sharesLetter(a, b) {
+  for (var i = 0; i < a.length; i++) {
+    if (b.indexOf(a[i]) !== -1) return true;
+  }
+  return false;
+}
+
+// Returns {base, bonus, total, chained, streak}.
+// Chain: word shares a letter with previous word -> +50% per link in the streak.
+function computeAward(word, prevWord, streak) {
+  var base = scoreWord(word);
+  var chained = !!prevWord && sharesLetter(word, prevWord);
+  var newStreak = chained ? streak + 1 : 0;
+  var bonus = chained ? Math.round(base * 0.5 * newStreak) : 0;
+  return { base: base, bonus: bonus, total: base + bonus, chained: chained, streak: newStreak };
+}
+
+function isValidWord(word) {
+  return word.length >= 3 && !!WORD_SET[word];
+}
+
+// Can `word` be spelled from the multiset `letters`?
+function canSpell(word, letters) {
+  var counts = {};
+  letters.forEach(function (ch) { counts[ch] = (counts[ch] || 0) + 1; });
+  for (var i = 0; i < word.length; i++) {
+    var ch = word[i];
+    if (!counts[ch]) return false;
+    counts[ch]--;
+  }
+  return true;
+}
+
+// Longest dictionary word spellable from the tray (for the Hint button).
+function findHint(letters) {
+  var best = "";
+  for (var i = 0; i < WORDS.length; i++) {
+    var w = WORDS[i];
+    if (w.length >= 3 && w.length > best.length && canSpell(w, letters)) best = w;
+  }
+  return best;
+}
+
+/* ============================================================
+   DOM game (only runs in a browser)
+   ============================================================ */
+if (typeof document !== "undefined" && document.getElementById) {
+  var ROUND_SECONDS = 90;
+  var TRAY_MAX = 12;
+
+  var field = document.getElementById("field");
+  var trayEl = document.getElementById("tray");
+  var currentEl = document.getElementById("current");
+  var msgEl = document.getElementById("msg");
+  var scoreEl = document.getElementById("score");
+  var chainEl = document.getElementById("chain");
+  var timeEl = document.getElementById("time");
+  var bestEl = document.getElementById("best");
+  var foundEl = document.getElementById("found");
+  var overlay = document.getElementById("overlay");
+  var overlayBox = document.getElementById("overlay-box");
+  var btnStart = document.getElementById("btn-start");
+  var btnSubmit = document.getElementById("btn-submit");
+  var btnClear = document.getElementById("btn-clear");
+  var btnShuffle = document.getElementById("btn-shuffle");
+  var btnHint = document.getElementById("btn-hint");
+  var btnPause = document.getElementById("btn-pause");
+
+  var state = null; // {score, chain, prevWord, tray, current, found, best, running, paused, remaining, endAt, spawnCount, lastTs}
+  var best = 0;
+  var falling = []; // {el, ch, x, y, speed}
+  var rafId = null;
+  var spawnTimer = null;
+  var clockTimer = null;
+
+  function newState() {
+    return {
+      score: 0, chain: 0, prevWord: "", tray: [], current: [],
+      found: [], running: false, paused: false,
+      remaining: ROUND_SECONDS, endAt: 0, spawnCount: 0
+    };
+  }
+
+  function showMsg(text, kind) {
+    msgEl.textContent = text;
+    msgEl.className = kind || "";
+  }
+
+  function renderStats() {
+    scoreEl.textContent = state.score;
+    chainEl.textContent = "×" + state.chain;
+    chainEl.classList.toggle("hot", state.chain > 0);
+    var t = Math.ceil(state.remaining);
+    timeEl.textContent = t;
+    timeEl.classList.toggle("low", t <= 10);
+    bestEl.textContent = Math.max(best, state.score);
+  }
+
+  function tileClass(ch) {
+    if (RARE[ch]) return "rare";
+    if (VOWELS.indexOf(ch) !== -1) return "vowel";
+    return "";
+  }
+
+  function renderTray() {
+    trayEl.innerHTML = "";
+    if (state.tray.length === 0) {
+      var s = document.createElement("span");
+      s.className = "empty";
+      s.textContent = state.running ? "No letters yet — click a falling letter to catch it!" : "Press Start to begin catching letters.";
+      trayEl.appendChild(s);
+    }
+    state.tray.forEach(function (ch, i) {
+      var t = document.createElement("span");
+      t.className = "tile " + tileClass(ch);
+      t.textContent = ch.toUpperCase();
+      t.title = "Add to word";
+      t.addEventListener("click", function () { addToWord(i); });
+      trayEl.appendChild(t);
+    });
+    renderCurrent();
+    updateButtons();
+  }
+
+  function renderCurrent() {
+    currentEl.innerHTML = "";
+    if (state.current.length === 0) {
+      var s = document.createElement("span");
+      s.className = "empty";
+      s.textContent = "Build a word of 3+ letters…";
+      currentEl.appendChild(s);
+    }
+    state.current.forEach(function (ch, i) {
+      var t = document.createElement("span");
+      t.className = "tile";
+      t.textContent = ch.toUpperCase();
+      t.title = "Send back to tray";
+      t.addEventListener("click", function () { removeFromWord(i); });
+      currentEl.appendChild(t);
+    });
+    updateButtons();
+  }
+
+  function renderFound() {
+    if (state.found.length === 0) {
+      foundEl.innerHTML = '<span style="color:#8a84a0">Nothing brewed yet.</span>';
+      return;
+    }
+    foundEl.innerHTML = state.found.map(function (f) {
+      return "<b>" + f.word.toUpperCase() + "</b> +" + f.total +
+        (f.chained ? ' <span class="chain">🔥 chain ×' + f.streak + ' (+' + f.bonus + ')</span>' : "");
+    }).join(" &nbsp;·&nbsp; ");
+  }
+
+  function updateButtons() {
+    var active = state.running && !state.paused;
+    btnSubmit.disabled = !active || state.current.length < 3;
+    btnClear.disabled = !active || state.current.length === 0;
+    btnShuffle.disabled = !active || state.tray.length < 2;
+    btnHint.disabled = !active || state.tray.length < 3;
+    btnPause.disabled = !state.running;
+    btnPause.textContent = state.paused ? "▶ Resume" : "⏸ Pause";
+  }
+
+  function addToWord(trayIdx) {
+    if (!state.running || state.paused) return;
+    var ch = state.tray.splice(trayIdx, 1)[0];
+    state.current.push(ch);
+    renderTray();
+  }
+
+  function removeFromWord(wordIdx) {
+    if (!state.running || state.paused) return;
+    var ch = state.current.splice(wordIdx, 1)[0];
+    state.tray.push(ch);
+    renderTray();
+  }
+
+  function submitWord() {
+    if (!state.running || state.paused) return;
+    var word = state.current.join("");
+    if (word.length < 3) {
+      showMsg("A word needs at least 3 letters.", "bad");
+      currentEl.classList.add("shake");
+      setTimeout(function () { currentEl.classList.remove("shake"); }, 550);
+      return;
+    }
+    if (!isValidWord(word)) {
+      showMsg('"' + word.toUpperCase() + '" is not in the wordbook — try another brew.', "bad");
+      currentEl.classList.add("shake");
+      setTimeout(function () { currentEl.classList.remove("shake"); }, 550);
+      return;
+    }
+    var award = computeAward(word, state.prevWord, state.chain);
+    state.score += award.total;
+    state.chain = award.streak;
+    state.prevWord = word;
+    state.found.push({ word: word, total: award.total, bonus: award.bonus, chained: award.chained, streak: award.streak });
+    state.current = [];
+    if (award.chained) {
+      showMsg("🔥 CHAIN ×" + award.streak + "! " + word.toUpperCase() + " +" + award.total + " (base " + award.base + " + bonus " + award.bonus + ")", "good");
+    } else {
+      showMsg("✨ " + word.toUpperCase() + " brewed! +" + award.total + " points.", "good");
+    }
+    renderStats(); renderTray(); renderFound();
+  }
+
+  function clearWord() {
+    if (!state.running || state.paused) return;
+    while (state.current.length) state.tray.push(state.current.pop());
+    renderTray();
+  }
+
+  function shuffleTray() {
+    if (!state.running || state.paused) return;
+    for (var i = state.tray.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = state.tray[i]; state.tray[i] = state.tray[j]; state.tray[j] = tmp;
+    }
+    renderTray();
+  }
+
+  function showHint() {
+    if (!state.running || state.paused) return;
+    var hint = findHint(state.tray);
+    if (hint) showMsg("💡 You can brew: " + hint.toUpperCase() + " (" + scoreWord(hint) + " base points)", "good");
+    else showMsg("💡 No word in your tray yet — catch more letters!", "bad");
+  }
+
+  function pickLetter() {
+    state.spawnCount++;
+    if (state.spawnCount % 5 === 0) return VOWELS[Math.floor(Math.random() * VOWELS.length)];
+    return SPAWN_BAG[Math.floor(Math.random() * SPAWN_BAG.length)];
+  }
+
+  function spawnLetter() {
+    if (!state.running || state.paused) return;
+    var ch = pickLetter();
+    var el = document.createElement("div");
+    el.className = "fall " + tileClass(ch);
+    el.textContent = ch.toUpperCase();
+    var x = 26 + Math.random() * (field.clientWidth - 52);
+    var elapsed = ROUND_SECONDS - state.remaining;
+    var speed = 55 + elapsed * 0.9 + Math.random() * 25; // px per second, ramps up
+    field.appendChild(el);
+    var item = { el: el, ch: ch, x: x, y: -24, speed: speed };
+    el.addEventListener("click", function (ev) { ev.stopPropagation(); catchLetter(item); });
+    falling.push(item);
+  }
+
+  function catchLetter(item) {
+    if (!state.running || state.paused) return;
+    if (state.tray.length >= TRAY_MAX) {
+      showMsg("Tray is full (12) — brew a word first!", "bad");
+      return;
+    }
+    state.tray.push(item.ch);
+    removeFalling(item);
+    renderTray();
+  }
+
+  function removeFalling(item) {
+    var idx = falling.indexOf(item);
+    if (idx !== -1) falling.splice(idx, 1);
+    if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
+  }
+
+  function clearField() {
+    falling.slice().forEach(removeFalling);
+  }
+
+  function tick(ts) {
+    if (!state.running) { rafId = null; return; }
+    if (state.paused) { rafId = null; return; }
+    var dt = state.lastTs ? (ts - state.lastTs) / 1000 : 0.016;
+    state.lastTs = ts;
+    if (dt > 0.1) dt = 0.1;
+    var h = field.clientHeight;
+    falling.slice().forEach(function (item) {
+      item.y += item.speed * dt;
+      item.el.style.top = item.y + "px";
+      item.el.style.left = item.x + "px";
+      if (item.y > h - 10) removeFalling(item); // missed it — it melts away
+    });
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function clockTick() {
+    if (!state.running || state.paused) return;
+    state.remaining = Math.max(0, (state.endAt - Date.now()) / 1000);
+    renderStats();
+    if (state.remaining <= 0) endGame();
+  }
+
+  function startLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    state.lastTs = 0;
+    rafId = requestAnimationFrame(tick);
+    if (spawnTimer) clearInterval(spawnTimer);
+    spawnTimer = setInterval(function () {
+      spawnLetter();
+      // letters rain a little faster as the round goes on
+      var elapsed = ROUND_SECONDS - state.remaining;
+      var interval = Math.max(520, 950 - elapsed * 5);
+      clearInterval(spawnTimer);
+      spawnTimer = setInterval(spawnLetter, interval);
+    }, 950);
+    if (clockTimer) clearInterval(clockTimer);
+    clockTimer = setInterval(clockTick, 200);
+  }
+
+  function stopLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    if (spawnTimer) clearInterval(spawnTimer);
+    if (clockTimer) clearInterval(clockTimer);
+    spawnTimer = clockTimer = null;
+  }
+
+  function showOverlay(html) {
+    overlayBox.innerHTML = html;
+    overlay.classList.add("show");
+  }
+  function hideOverlay() { overlay.classList.remove("show"); }
+
+  function startGame() {
+    clearField();
+    state = newState();
+    state.running = true;
+    state.remaining = ROUND_SECONDS;
+    state.endAt = Date.now() + ROUND_SECONDS * 1000;
+    hideOverlay();
+    showMsg("Catch letters, brew words — go!", "good");
+    btnStart.textContent = "↻ Restart";
+    renderStats(); renderTray(); renderFound();
+    startLoop();
+  }
+
+  function endGame() {
+    state.running = false;
+    stopLoop();
+    clearField();
+    if (state.score > best) best = state.score;
+    renderStats();
+    var words = state.found.length;
+    var bestWord = state.found.reduce(function (m, f) { return f.total > (m ? m.total : 0) ? f : m; }, null);
+    showOverlay(
+      "<h2>⏰ Time's up!</h2>" +
+      '<div class="big">' + state.score + "</div>" +
+      "<p>Final score</p>" +
+      "<p>Words brewed: <b>" + words + "</b>" +
+      (bestWord ? " · Best brew: <b>" + bestWord.word.toUpperCase() + " (+" + bestWord.total + ")</b>" : "") + "</p>" +
+      "<p>Session best: <b>" + best + "</b>" + (state.score >= best && state.score > 0 ? " — a new best! 🎉" : "") + "</p>" +
+      '<button class="primary" onclick="document.getElementById(\'btn-start\').click()">▶ Play again</button>'
+    );
+    showMsg("Round over — " + state.score + " points, " + words + " words brewed.", "");
+    updateButtons();
+  }
+
+  function togglePause() {
+    if (!state.running) return;
+    if (state.paused) {
+      state.paused = false;
+      state.endAt = Date.now() + state.remaining * 1000;
+      hideOverlay();
+      showMsg("Back to brewing!", "good");
+      startLoop();
+    } else {
+      state.paused = true;
+      stopLoop();
+      showOverlay("<h2>⏸ Paused</h2><p>Take a breath. Your letters are waiting.</p>" +
+        '<button class="primary" onclick="document.getElementById(\'btn-pause\').click()">▶ Resume</button>');
+      showMsg("Paused.", "");
+    }
+    renderStats(); updateButtons();
+  }
+
+  btnStart.addEventListener("click", startGame);
+  btnSubmit.addEventListener("click", submitWord);
+  btnClear.addEventListener("click", clearWord);
+  btnShuffle.addEventListener("click", shuffleTray);
+  btnHint.addEventListener("click", showHint);
+  btnPause.addEventListener("click", togglePause);
+  document.addEventListener("keydown", function (e) {
+    if (!state) return;
+    if (e.key === "Enter") { e.preventDefault(); submitWord(); }
+    else if (e.key === "Backspace") { e.preventDefault(); if (state.current.length) { state.tray.push(state.current.pop()); renderTray(); } }
+    else if (e.key === "Escape") { togglePause(); }
+  });
+
+  state = newState();
+  renderStats(); renderTray(); renderFound();
+  showOverlay("<h2>⚗️ Letterfall Alchemy</h2>" +
+    "<p>Letters rain from the sky. <b>Click them</b> to catch them, then brew words of 3+ letters before the 90-second clock runs out.</p>" +
+    "<p>Long words with rare letters score big — and words that share a letter with your last brew earn a <b>chain bonus</b>. 🔥</p>" +
+    '<button class="primary" onclick="document.getElementById(\'btn-start\').click()">▶ Start Game</button>');
+}
+</script>
+</body>
+</html>
