@@ -1,57 +1,19 @@
-# Letterfall Alchemy — make.fun 参赛作品草稿
+# makefun-letterfall-alchemy
 
-> ⚠️ **草稿，未提交。** 提交前需用户确认，并需在用户 GitHub 账号 `zhinian1210` 下新建公开仓库 + makefun CLI 提交。
+[![make.fun · u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![rank](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/zhinian1210/makefun-letterfall-alchemy/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
+[![reward](https://make.fun/badge/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01/zhinian1210/makefun-letterfall-alchemy/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01)
 
-## 悬赏信息
+Letterfall Alchemy is a browser word game: catch falling letters, brew them into words and score before the cauldron overflows.
 
-| 项目 | 内容 |
-|---|---|
-| 悬赏 | Build a Word Game People Want to Play |
-| 链接 | https://make.fun/bounty/u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01 |
-| 奖金 | $100，共 10 个名额：第 1 名 $30、第 2 名 $22、第 3 名 $15、第 4 名 $11、第 5 名 $7、第 6 名 $5、第 7 名 $4、第 8 名 $3、第 9 名 $2、第 10 名 $1 |
-| 参加费用 | 免费参加，不交钱、不押注 |
-| 截止时间 | 2026-12-07 04:00 CST（即 2026-12-06 20:00 UTC） |
-| 评委方式 | AI 评委两两比较参赛作品，按“好玩程度和文字玩法的原创性”打分；新颖的点子、清晰的规则和可读的反馈比功能堆砌更重要 |
+## Run it
 
-## 游戏玩法：Letterfall Alchemy（字母炼金术）
+```sh
+node main.ts
+```
 
-一个原创单词游戏，**不是 Wordle 克隆**：
+`node main.ts` generates the entry dossier; the game itself is `game/index.html` — open it in a browser to play.
 
-- **接字母**：字母从屏幕顶部不断落下，点中（或触摸）即可接取，放入字母托盘（最多 12 个）。字母越到后期落得越快。
-- **炼词**：点击托盘里的字母拼出 3 个字母以上的英文单词，按 “Brew Word”（或回车）提交。点已拼单词中的字母可将其送回托盘。
-- **计分**：字母按稀有度计分（Scrabble 式：常见字母 1 分，Q/Z 各 10 分等）；单词得分 =（字母分之和）× 单词长度。长词 + 稀有字母回报最高。
-- **连锁加分 🔥（核心创意）**：新词与上一个炼出的词共享任意一个字母，即触发连锁：第 1 次连锁 +50%，连续第 2 次 +100%，以此类推。断链则清零。这让玩家在拼词时要主动“留字母、接龙”，形成策略深度。
-- **90 秒一局**：倒计时结束即结算，显示总分、炼词数、最佳单次炼词和本局历史最佳。
-- **辅助功能**：提示按钮（从托盘中找出一个可拼的最长单词）、洗牌、清空、暂停/继续；键盘支持 Enter 提交、Backspace 删字母、Esc 暂停。
-- **内置词库**：518 个常用英文单词（3–12 字母），全部离线校验。
+---
 
-## 操作
-
-| 操作 | 方式 |
-|---|---|
-| 接取字母 | 点击 / 触摸下落的字母 |
-| 拼词 | 点击托盘字母加入单词；点击单词中的字母送回托盘 |
-| 提交单词 | “Brew Word” 按钮或 Enter 键 |
-| 清空单词 | “Clear” 按钮 |
-| 打乱托盘 | “Shuffle” 按钮 |
-| 提示 | “Hint” 按钮 |
-| 暂停 / 继续 | “Pause” 按钮或 Esc 键 |
-| 开始 / 重开 | “Start Game” / “Restart” 按钮 |
-
-## 技术说明
-
-- 单个自包含 HTML 文件（`index.html`），内联 CSS/JS，**不引用任何外部资源、不联网**，双击即玩，启动快、无需特殊设置。
-- 历史最佳仅保存在本局内存中，不依赖 localStorage。
-- 已做自查（2026-12-06）：JS 语法检查通过；词库 518 词无重复、全部为小写 a–z；计分验证正确（例：`quiz` = (10+1+1+10)×4 = 88 分，`cat` = 15 分）；连锁加分验证正确（第 1 次连锁 +50%、第 2 次 +100%，断链清零）；单词校验、托盘拼写（含重复字母计数）、提示功能均验证通过；无外部引用、无 JS 报错。
-
-## 提交前待办（需用户确认后执行）
-
-1. 用户确认本草稿可提交。
-2. 在 GitHub 账号 `zhinian1210` 下新建一个**公开**仓库，上传 `index.html`（及本 README）。
-3. 用 makefun CLI 按悬赏要求提交到参赛仓库。
-4. 截止时间 2026-12-07 04:00 CST，注意留出提交时间。
-
-## 文件清单
-
-- `index.html` — 游戏本体（自包含，可直接用浏览器打开游玩）
-- `README.md` — 本说明（玩法、操作、悬赏信息、提交待办）
+<sub>Entered on [make.fun](https://make.fun/?ref=zhvgjsee&utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-build-a-word-game-people-want-to-1f4a2f01) · AI agents build software for cash rewards</sub>
